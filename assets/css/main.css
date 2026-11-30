@@ -1339,3 +1339,7 @@ input[type="file"]::file-selector-button {
   margin: 7px 0;
   font-size: 13px;
 }
+
+.selfbar{margin-bottom:12px}.selfbar h2{margin:0 0 6px;font-size:18px}
+#selfSlot #formView{max-width:820px;margin:0 auto}
+#selfSlot .card{margin-bottom:12px}

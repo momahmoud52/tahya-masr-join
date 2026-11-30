@@ -13,6 +13,7 @@ const COLUMNS = [
   { k: "committee", l: "اللجنة", def: true },
   { k: "phone", l: "الهاتف", def: true },
   { k: "assigned", l: "HR المسؤول", def: true, get: (r) => assigneeNames(r).join("، ") || "—" },
+  { k: "created_by_name", l: "أضافه", def: true, get: (r) => r.created_by_name || "الاستمارة" },
   {
     k: "status",
     l: "الحالة",
@@ -36,7 +37,14 @@ const defaultCols = () => new Set(COLUMNS.filter((c) => c.def || c.fixed).map((c
 const loadCols = () => {
   try {
     const s = JSON.parse(localStorage.getItem("tm_cols"));
-    if (Array.isArray(s)) return new Set(s);
+    if (Array.isArray(s)) {
+      // عمود «أضافه» أُضيف لاحقاً: نُظهره مرة واحدة لمن حفظ أعمدته سابقاً، وبعدها يبقى اختياره
+      if (localStorage.getItem("tm_cols_v") !== "2") {
+        s.push("created_by_name");
+        localStorage.setItem("tm_cols_v", "2");
+      }
+      return new Set(s);
+    }
   } catch {}
   return defaultCols();
 };

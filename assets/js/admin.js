@@ -108,6 +108,7 @@ $("#exp").onclick = async () => {
     o["الحالة"] = { a: "مقبول", r: "مرفوض", p: "قيد المراجعة" }[stOf(r)];
     o["السبب"] = r.decision_reason;
     o["HR المسؤول"] = assigneeNames(r).join("، ");
+    o["سُجّل بواسطة"] = r.created_by_name || "الاستمارة العامة";
     o["درجة التقييم"] = r.scores ? Object.values(r.scores).reduce((a, b) => a + +b, 0) : "";
     return o;
   });
@@ -165,10 +166,11 @@ const renderFormToggle = () => {
   $("#formLbl").textContent = formOpen ? "الاستمارة مفتوحة للتسجيل" : "الاستمارة مغلقة";
 };
 async function loadFormStatus() {
-  if (me?.role !== "admin") return;
+  if (!me) return;
   const { data } = await sb.rpc("form_is_open");
   formOpen = data !== false;
   renderFormToggle();
+  updateSelfTab(); // تبويب «سجل بنفسك» يتبع حالة الاستمارة
 }
 $("#formToggle").onclick = async () => {
   const next = !formOpen;
@@ -177,6 +179,7 @@ $("#formToggle").onclick = async () => {
   if (error) return alert("تعذر تغيير الحالة: " + error.message);
   formOpen = next;
   renderFormToggle();
+  updateSelfTab();
 };
 
 /* حذف الطلبات مع صورها */

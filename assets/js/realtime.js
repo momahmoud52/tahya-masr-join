@@ -1,5 +1,6 @@
 /* التحديث اللحظي: أي تحويل أو طلب جديد يصل للمسؤول تلقائياً دون تحديث الصفحة.
    لا يمس الفلاتر ولا التحديد عند أحد: يُحدّث القائمة فقط والفلاتر تُطبَّق عليها كالمعتاد. */
+const SETTINGS_EVENT = "00000000-0000-0000-0000-000000000000";
 let rtChannel = null,
   rtReady = false,
   rtTimer = null;
@@ -11,6 +12,7 @@ function startRealtime() {
   rtChannel = sb
     .channel("app-events")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "app_events" }, (p) => {
+      if (p.new.application_id === SETTINGS_EVENT) return loadFormStatus(); // فُتحت الاستمارة أو أُغلقت
       rtPending.add(p.new.application_id);
       clearTimeout(rtTimer);
       rtTimer = setTimeout(flushRealtime, 400);
@@ -80,7 +82,12 @@ let lastResync = Date.now(),
   rtSafety = null;
 function resync() {
   lastResync = Date.now();
-  return new Promise((r) => setTimeout(() => load(true).then(r), Math.random() * 4000));
+  return new Promise((r) =>
+    setTimeout(() => {
+      loadFormStatus();
+      load(true).then(r);
+    }, Math.random() * 4000),
+  );
 }
 /* عند عودة المستخدم للتبويب بعد غياب أكثر من دقيقة، وبما لا يزيد عن مرة كل دقيقتين */
 document.addEventListener("visibilitychange", () => {

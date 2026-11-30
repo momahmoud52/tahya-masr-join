@@ -41,6 +41,7 @@ function profile(id) {
     sc = r.scores || {};
   const kv = [
     ["الرقم القومي", r.national_id],
+    ["سُجّل بواسطة", r.created_by_name],
     ["الجنس", r.gender],
     ["السن", r.age],
     ["تاريخ الميلاد", r.birth_date],

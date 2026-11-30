@@ -119,8 +119,9 @@ $("#f").onsubmit = async (ev) => {
   if (ed !== "ثانوي" && ed) {
     for (const id of ["university", "faculty"]) if (!V(id)) ok = bad($("#" + id), "مطلوب");
   }
-  const file = $("#photo").files[0];
-  if (!file || !file.type.startsWith("image/") || file.size > 25e6)
+  const file = $("#photo").files[0],
+    staffMode = inStaffMode(); // في التسجيل اليدوي الصورة اختيارية
+  if (staffMode ? file && (!file.type.startsWith("image/") || file.size > 25e6) : !file || !file.type.startsWith("image/") || file.size > 25e6)
     ok = bad($("#photo"), "ارفع صورة بصيغة JPG أو PNG");
   if (!ok) {
     document.querySelector(".bad")?.scrollIntoView({ block: "center" });
@@ -135,17 +136,36 @@ $("#f").onsubmit = async (ev) => {
       $("#national_id").scrollIntoView({ block: "center" });
       return;
     }
-    const blob = await compressImage(file),
-      path = crypto.randomUUID() + ".jpg";
-    const up = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" });
-    if (up.error) throw up.error;
+    let photoUrl = null;
+    if (file) {
+      const blob = await compressImage(file),
+        path = crypto.randomUUID() + ".jpg";
+      const up = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" });
+      if (up.error) throw up.error;
+      photoUrl = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+    }
     const row = {
-      photo_url: sb.storage.from("photos").getPublicUrl(path).data.publicUrl,
+      photo_url: photoUrl,
       gender: document.querySelector("input[name=gender]:checked").value,
     };
     for (const id of Object.keys(COLS))
       if (!(id in row) && id !== "photo_url" && $("#" + id)) row[id] = V(id) || null;
     row.age = +row.age || null;
+    if (staffMode) {
+      // تسجيل يدوي من عضو الفريق: يُعيَّن مسؤولاً تلقائياً ويُسجَّل اسمه
+      const by = $("#selfBy").value.trim();
+      Object.assign(row, {
+        assignees: me.role === "admin" ? [] : [me.id],
+        created_by: me.id,
+        created_by_name: by && by !== me.name ? `${by} (${me.name})` : me.name,
+      });
+      const res = await sb.from("applications").insert(row).select("id").single();
+      if (res.error) throw res.error;
+      await syncIds([res.data.id]);
+      const who = V("name_ar");
+      resetSelfForm();
+      return toast(`تم تسجيل ${who} ${me.role === "admin" ? "" : "وأصبح ضمن قائمتك"}`.trim());
+    }
     const r = await sb.from("applications").insert(row);
     if (r.error) throw r.error;
     $("#formView").hidden = true;

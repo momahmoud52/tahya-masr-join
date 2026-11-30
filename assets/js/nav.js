@@ -12,6 +12,7 @@ let navSuppress = 0;
 const hideLayerDom = (name) => {
   $(LAYERS[name][0]).style.display = "none";
   if (name === "admin") {
+    if (typeof leaveSelf === "function") leaveSelf();
     document.body.style.overflow = "";
     if (location.hash === "#staff")
       history.replaceState(history.state, "", location.pathname + location.search);

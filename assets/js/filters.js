@@ -45,6 +45,13 @@ const FILTER_FIELDS = [
     opts: () => ["تمت دعوته", "لم يُدعَ بعد"],
     get: (r) => (r.invited_at ? "تمت دعوته" : "لم يُدعَ بعد"),
   },
+  {
+    k: "added_by",
+    l: "المسجِّل",
+    t: "multi",
+    opts: () => ["الاستمارة العامة", ...new Set(rows.map((r) => r.created_by_name).filter(Boolean))],
+    get: (r) => r.created_by_name || "الاستمارة العامة",
+  },
   { k: "university", l: "الجامعة", t: "text" },
   { k: "faculty", l: "الكلية", t: "text" },
   { k: "school", l: "المدرسة", t: "text" },
@@ -106,8 +113,19 @@ const fieldHtml = (f) => {
     ty = f.date ? "date" : "number";
   return `<div class="ff${f.date ? " wide" : ""}"><label>${f.l}</label><div class="rng"><input type="${ty}" data-r="${f.k}" data-b="from" value="${from}" placeholder="من" aria-label="${f.l} من" /><span>إلى</span><input type="${ty}" data-r="${f.k}" data-b="to" value="${to}" placeholder="إلى" aria-label="${f.l} إلى" /></div></div>`;
 };
+const addedBySig = () => [...new Set(rows.map((r) => r.created_by_name).filter(Boolean))].sort().join("|");
+let lastAddedBy = "";
 function buildFilterPanel() {
   $("#fFields").innerHTML = FILTER_FIELDS.map(fieldHtml).join("");
+  lastAddedBy = addedBySig();
+}
+/* قائمة «المسجِّل» تعتمد على أسماء من سجّلوا فعلاً، فنحدّثها وحدها عند ظهور اسم جديد */
+function refreshDynamicFilters() {
+  const sig = addedBySig();
+  if (sig === lastAddedBy) return;
+  lastAddedBy = sig;
+  const el = $('.msel[data-k="added_by"]');
+  if (el) el.closest(".ff").outerHTML = fieldHtml(FILTER_FIELDS.find((f) => f.k === "added_by"));
 }
 
 /* ---------- الشرائح والعدّاد ---------- */
@@ -127,6 +145,7 @@ function activeChips() {
   return c;
 }
 function renderChips() {
+  refreshDynamicFilters();
   const c = activeChips();
   $("#fChips").innerHTML = c
     .map(

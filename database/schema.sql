@@ -39,7 +39,9 @@ create table if not exists applications (
   evaluated_at    timestamptz,
   transfer_log    jsonb not null default '[]'::jsonb,
   invited_at      timestamptz,
-  invited_by      text
+  invited_by      text,
+  created_by      uuid references staff(id) on delete set null,
+  created_by_name text
 );
 
 -- مبادرة رائدات مصر للإناث فقط (لا تُطبَّق على الصفوف القديمة)
@@ -51,6 +53,8 @@ alter table applications add constraint female_only_initiative
 alter table applications add column if not exists transfer_log jsonb not null default '[]'::jsonb;
 alter table applications add column if not exists invited_at timestamptz;
 alter table applications add column if not exists invited_by text;
+alter table applications add column if not exists created_by uuid references staff(id) on delete set null;
+alter table applications add column if not exists created_by_name text;
 alter table applications add column if not exists assignees uuid[] not null default '{}';
 do $$ begin
   if exists (select 1 from information_schema.columns
@@ -93,7 +97,16 @@ drop policy if exists "public can apply" on applications;
 create policy "public can apply" on applications
   for insert to anon, authenticated
   with check (decision is null and assignees = '{}'::uuid[] and scores is null
+              and created_by is null and created_by_name is null
               and (form_is_open() or is_admin()));
+
+-- الفريق يسجّل متقدمين بنفسه (حتى والاستمارة مغلقة): عضو HR يُعيَّن مسؤولاً عنهم تلقائياً ويُسجَّل اسمه
+drop policy if exists "staff add applicants" on applications;
+create policy "staff add applicants" on applications
+  for insert to authenticated
+  with check (exists (select 1 from staff where id = auth.uid())
+              and decision is null and scores is null and created_by = auth.uid()
+              and (is_admin() or assignees = array[auth.uid()]));
 
 drop policy if exists "read own or admin" on applications;
 create policy "read own or admin" on applications
@@ -139,6 +152,11 @@ drop policy if exists "upload photos" on storage.objects;
 create policy "upload photos" on storage.objects
   for insert to anon, authenticated
   with check (bucket_id = 'photos' and (form_is_open() or is_admin()));
+
+drop policy if exists "staff upload photos" on storage.objects;
+create policy "staff upload photos" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'photos' and exists (select 1 from public.staff where id = auth.uid()));
 
 drop policy if exists "admin delete photos" on storage.objects;
 create policy "admin delete photos" on storage.objects
@@ -191,6 +209,16 @@ drop trigger if exists trg_app_events on applications;
 create trigger trg_app_events
   after insert or update or delete on applications
   for each row execute function log_application_event();
+
+create or replace function log_settings_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into app_events (application_id, kind) values ('00000000-0000-0000-0000-000000000000', 'SETTINGS');
+  return null;
+end $$;
+drop trigger if exists trg_settings_events on settings;
+create trigger trg_settings_events after insert or update on settings
+  for each row execute function log_settings_event();
 
 do $$ begin
   if not exists (select 1 from pg_publication_tables
@@ -283,7 +311,7 @@ from (values
   -- ,('hr2@gmail.com',     'اسم عضو HR', 'hr')
   -- ,('admin2@gmail.com',  'أدمن آخر',   'admin')
 ) as v(email, name, role)
-join auth.users u on u.email = v.email
+join auth.users u on lower(trim(u.email)) = lower(trim(v.email))
 on conflict (id) do update set name = excluded.name, role = excluded.role;
 
 -- 10) تحقق: يجب أن يظهر كل أعضاء الفريق

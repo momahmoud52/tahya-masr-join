@@ -221,6 +221,7 @@
           <div class="tabs">
             <button class="on" data-t="listView">الطلبات</button
             ><button data-t="statsView">لوحة الإحصائيات</button>
+<button data-t="selfView" id="selfTabBtn" hidden>سجل بنفسك</button>
           </div>
           <div id="listView">
             <div class="filterbar">
@@ -277,6 +278,16 @@
             </div>
           </div>
           <div id="statsView" hidden></div>
+<div id="selfView" hidden>
+<div class="fpanel selfbar">
+<h2 id="selfTitle">سجّل متقدماً بنفسك</h2>
+<p class="muted" id="selfHelp"></p>
+<label for="selfBy">اسمك (يظهر للأدمن)</label>
+<input id="selfBy" />
+</div>
+<div id="selfSlot"></div>
+</div>
+
         </div>
       </div>
     </div>
@@ -346,6 +357,7 @@
     <script src="assets/js/profile.js"></script>
     <script src="assets/js/invite.js"></script>
     <script src="assets/js/assign.js"></script>
+<script src="assets/js/selfreg.js"></script>
     <script src="assets/js/realtime.js"></script>
   </body>
 </html>
