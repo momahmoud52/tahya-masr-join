@@ -165,21 +165,26 @@ const renderFormToggle = () => {
   t.setAttribute("aria-checked", formOpen);
   $("#formLbl").textContent = formOpen ? "الاستمارة مفتوحة للتسجيل" : "الاستمارة مغلقة";
 };
+let selfState = { mode: "auto", govs: [], show: false };
 async function loadFormStatus() {
   if (!me) return;
-  const { data } = await sb.rpc("form_is_open");
-  formOpen = data !== false;
+  let { data, error } = await sb.rpc("self_register_state");
+  if (error || !data) {
+    // قاعدة بيانات لم تُحدَّث بعد: نعود للسلوك القديم (يظهر عند إغلاق الاستمارة)
+    const f = await sb.rpc("form_is_open");
+    data = { form_open: f.data !== false, mode: "auto", govs: [], show: f.data === false };
+  }
+  formOpen = data.form_open !== false;
+  selfState = data;
   renderFormToggle();
-  updateSelfTab(); // تبويب «سجل بنفسك» يتبع حالة الاستمارة
+  updateSelfTab(); // تبويب «سجل بنفسك» يتبع إعداد الأدمن
 }
 $("#formToggle").onclick = async () => {
   const next = !formOpen;
   if (!next && !confirm("هل تريد إغلاق الاستمارة؟ لن يتمكن أي شخص من التسجيل حتى تعيد فتحها.")) return;
   const { error } = await sb.from("settings").upsert({ key: "form_open", value: next });
   if (error) return alert("تعذر تغيير الحالة: " + error.message);
-  formOpen = next;
-  renderFormToggle();
-  updateSelfTab();
+  await loadFormStatus();
 };
 
 /* حذف الطلبات مع صورها */

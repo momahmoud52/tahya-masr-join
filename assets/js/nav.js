@@ -5,6 +5,7 @@ const LAYERS = {
   profile: ["#modal", "flex"],
   invite: ["#inviteModal", "flex"],
   assign: ["#assignModal", "flex"],
+  selfcfg: ["#selfCfgModal", "flex"],
 };
 const layerStack = [];
 let navSuppress = 0;

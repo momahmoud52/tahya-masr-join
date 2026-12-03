@@ -92,6 +92,34 @@ language sql stable security definer set search_path = public as
 $$ select coalesce((select value = 'true'::jsonb from settings where key = 'form_open'), true) $$;
 grant execute on function form_is_open() to anon, authenticated;
 
+-- إعداد «سجل بنفسك» يتحكم فيه الأدمن (settings.key = 'self_register')
+-- value = {"mode": "auto" | "on" | "off", "govs": ["القاهرة", ...]}   (govs فارغة = كل المحافظات)
+-- auto: يظهر لأعضاء HR عند إغلاق الاستمارة العامة فقط | on: دائماً | off: متوقف
+create or replace function self_register_state() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with s as (select coalesce((select value from settings where key = 'self_register'), '{}'::jsonb) as v)
+  select jsonb_build_object(
+    'mode',      coalesce((select v->>'mode' from s), 'auto'),
+    'govs',      coalesce((select v->'govs' from s), '[]'::jsonb),
+    'form_open', form_is_open(),
+    'show',      case coalesce((select v->>'mode' from s), 'auto')
+                   when 'on' then true when 'off' then false else not form_is_open() end
+  )
+$$;
+revoke all on function self_register_state() from public, anon;
+grant execute on function self_register_state() to authenticated;
+
+-- هل يستطيع عضو HR التسجيل اليدوي في هذه المحافظة الآن؟
+create or replace function self_register_allowed(p_gov text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (self_register_state()->>'show')::boolean
+     and (jsonb_array_length(self_register_state()->'govs') = 0
+          or (self_register_state()->'govs') ? p_gov)
+$$;
+revoke all on function self_register_allowed(text) from public, anon;
+grant execute on function self_register_allowed(text) to authenticated;
+
+
 -- 4) سياسات جدول الطلبات
 drop policy if exists "public can apply" on applications;
 create policy "public can apply" on applications
@@ -106,7 +134,7 @@ create policy "staff add applicants" on applications
   for insert to authenticated
   with check (exists (select 1 from staff where id = auth.uid())
               and decision is null and scores is null and created_by = auth.uid()
-              and (is_admin() or assignees = array[auth.uid()]));
+              and (is_admin() or (assignees = array[auth.uid()] and self_register_allowed(target_gov))));
 
 drop policy if exists "read own or admin" on applications;
 create policy "read own or admin" on applications
@@ -156,7 +184,8 @@ create policy "upload photos" on storage.objects
 drop policy if exists "staff upload photos" on storage.objects;
 create policy "staff upload photos" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'photos' and exists (select 1 from public.staff where id = auth.uid()));
+  with check (bucket_id = 'photos' and exists (select 1 from public.staff where id = auth.uid())
+              and (public.is_admin() or (public.self_register_state()->>'show')::boolean));
 
 drop policy if exists "admin delete photos" on storage.objects;
 create policy "admin delete photos" on storage.objects

@@ -261,6 +261,7 @@
               <button class="switch on" id="formToggle" type="button" role="switch" aria-checked="true">
                 <span class="track"></span><span id="formLbl">الاستمارة مفتوحة للتسجيل</span>
               </button>
+<button class="btn-ghost sm" id="selfCfgBtn" type="button">إعدادات «سجل بنفسك»</button>
             </div>
             <div class="bar" id="adminBar">
               <button class="btn sm gld" id="asgOpen" type="button">توزيع / إزالة المسؤول</button>
@@ -291,7 +292,26 @@
         </div>
       </div>
     </div>
-    <div id="assignModal">
+    <div id="selfCfgModal">
+<div class="box">
+<div class="bar"><h2 class="grow-title">إعدادات «سجل بنفسك»</h2><button class="btn sm alt" id="scClose" type="button">إغلاق</button></div>
+<label>متى يظهر لأعضاء HR؟</label>
+<div class="seg modes">
+<label><input type="radio" name="scMode" value="auto" checked /><span>تلقائي</span></label>
+<label><input type="radio" name="scMode" value="on" /><span>مفعّل دائماً</span></label>
+<label><input type="radio" name="scMode" value="off" /><span>متوقف</span></label>
+</div>
+<p class="muted tnote" id="scHelp"></p>
+<div id="scGovWrap">
+<label class="mt-8">المحافظات المسموح التسجيل فيها</label>
+<div class="bar"><button class="btn-ghost sm" id="scAll" type="button">تحديد الكل</button><button class="btn-ghost sm" id="scNone" type="button">مسح الكل</button></div>
+<p class="muted tnote">إن لم تحدد أي محافظة فكل المحافظات مسموحة. يرى العضو في الاستمارة المحافظات المحددة فقط.</p>
+<div class="colgrid" id="scGovs"></div>
+</div>
+<div class="bar"><button class="btn" id="scSave" type="button">حفظ</button></div>
+</div>
+</div>
+<div id="assignModal">
       <div class="box">
         <div class="bar">
           <h2 class="grow-title">توزيع المتقدمين على الأعضاء</h2>
