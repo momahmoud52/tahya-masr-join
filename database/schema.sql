@@ -344,20 +344,12 @@ create trigger trg_clean_staff after delete on staff
   for each row execute function clean_staff_assignments();
 
 
-<<<<<<< HEAD
 -- قيد المراجعة: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام واللجنة) لسحبها
 -- عضو HR: يرى فقط محافظاته، وهي المحافظات التي وُزّع عليه فيها متقدمون (assignees)
 -- أدمن / مستر أدمن: يرون كل المحافظات
 drop function if exists pending_contacts(int, int); -- تغيّر شكل المخرجات (أُضيفت اللجنة)
 create function pending_contacts(p_offset int default 0, p_limit int default 1000)
 returns table(name_ar text, phone text, email text, target_gov text, committee text)
-=======
--- قيد المراجعة: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) لسحبها
--- عضو HR: يرى فقط محافظاته، وهي المحافظات التي وُزّع عليه فيها متقدمون (assignees)
--- أدمن / مستر أدمن: يرون كل المحافظات
-create or replace function pending_contacts(p_offset int default 0, p_limit int default 1000)
-returns table(name_ar text, phone text, email text, target_gov text)
->>>>>>> 02c311cd769c6d586fbaef4f9c6e1fab4e798317
 language plpgsql stable security definer set search_path = public as $$
 declare
   v_role text;
