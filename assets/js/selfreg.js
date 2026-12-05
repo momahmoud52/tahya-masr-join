@@ -5,7 +5,7 @@ const inStaffMode = () => !!$("#selfSlot")?.contains($("#formView"));
 
 /* المحافظات المسموحة لعضو HR (الأدمن يسجّل في أي محافظة، والقائمة الفارغة تعني كل المحافظات) */
 const selfAllowedGovs = () =>
-  me.role === "admin" || !selfState.govs?.length ? GOVS : GOVS.filter((g) => selfState.govs.includes(g));
+  isOwner() || !selfState.govs?.length ? GOVS : GOVS.filter((g) => selfState.govs.includes(g));
 function applyGovLimit() {
   const sel = $("#target_gov"),
     cur = sel.value,
@@ -14,7 +14,7 @@ function applyGovLimit() {
   sel.value = list.includes(cur) ? cur : list.length === 1 ? list[0] : "";
 }
 function renderSelfHelp() {
-  const admin = me.role === "admin",
+  const admin = isOwner(),
     limited = !admin && selfState.govs?.length;
   $("#selfHelp").textContent =
     (admin
@@ -26,7 +26,7 @@ function renderSelfHelp() {
 /* يظهر التبويب لعضو HR عندما تكون الاستمارة مغلقة، وللأدمن دائماً */
 function updateSelfTab() {
   if (!me) return;
-  const show = me.role === "admin" || selfState.show;
+  const show = isOwner() || (me.role === "hr" && selfState.show); // الأدمن العادي لا يرى هذا التبويب
   $("#selfTabBtn").hidden = !show;
   if (!show && !$("#selfView").hidden) {
     // أوقف الأدمن التبويب أثناء وجود العضو فيه: نعيده إلى الطلبات

@@ -35,6 +35,7 @@ async function flushRealtime() {
   rtPending.clear();
   if (ids.length > 300) return resync(); // دفعة كبيرة (استيراد/توزيع جماعي): إعادة تحميل أسرع
   await syncIds(ids);
+  if (!$("#pendingView").hidden) loadPending();
 }
 
 /* يجلب الطلبات المتغيّرة فقط: المرئي لهذا الحساب يُضاف/يُحدَّث، وما لم يعد مرئياً (حُوِّل لغيره أو حُذف) يُزال */

@@ -87,3 +87,9 @@ const toast = (msg) => {
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove("show"), 5000);
 };
+
+/* الأدوار: owner = مستر أدمن (كل شيء)، admin = أدمن عادي (يرى كل البيانات دون توزيع ودون «سجل بنفسك»)، hr = عضو مقابلات */
+const isOwner = () => me?.role === "owner";
+const isAdminLevel = () => me?.role === "owner" || me?.role === "admin";
+const roleTag = (x) => (x.role === "owner" ? " (مستر أدمن)" : x.role === "admin" ? " (أدمن)" : "");
+const roleLabel = (r) => ({ owner: "مستر أدمن", admin: "أدمن", hr: "HR" })[r] || r;

@@ -19,7 +19,7 @@ from auth.users u
 where not exists (select 1 from staff s where s.id = u.id);
 
 -- (3) تعديل اسم أو دور عضو (غيّر البريد والاسم والدور)
-update staff set name = 'الاسم الجديد', role = 'hr'   -- role: 'hr' أو 'admin'
+update staff set name = 'الاسم الجديد', role = 'hr'   -- role: 'hr' عضو مقابلات | 'admin' أدمن عادي | 'owner' مستر أدمن
 where id = (select id from auth.users where lower(email) = lower('hr1@gmail.com'));
 
 -- (4) أو أضف أعضاء بقائمة (المطابقة هنا لا تفرّق بين الحروف الكبيرة والصغيرة ولا المسافات)

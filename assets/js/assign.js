@@ -52,7 +52,7 @@ function openAssign() {
   $("#asgList").innerHTML = staff
     .map(
       (s) =>
-        `<label class="mi"><input type="checkbox" value="${s.id}" /><span>${esc(s.name)}${s.role === "admin" ? " (أدمن)" : ""}</span></label>`,
+        `<label class="mi"><input type="checkbox" value="${s.id}" /><span>${esc(s.name)}${roleTag(s)}</span></label>`,
     )
     .join("");
   document.querySelector("input[name=asgMode][value=add]").checked = true;
@@ -83,7 +83,7 @@ document.addEventListener(
 /* ---------- المسؤولون داخل بروفايل المتقدم ---------- */
 const assignBox = (r) => {
   const ids = r.assignees || [];
-  if (me.role !== "admin")
+  if (!isOwner())
     return `<div class="assignbox"><label>المسؤولون عن المقابلة</label><p class="muted tnote">${
       ids.length ? ids.map((i) => esc(staffName(i))).join("، ") : "—"
     }</p></div>`;
@@ -96,7 +96,7 @@ const assignBox = (r) => {
         .join("") || '<span class="muted">لا يوجد مسؤول</span>',
     options = staff
       .filter((s) => !ids.includes(s.id))
-      .map((s) => `<option value="${s.id}">${esc(s.name)}${s.role === "admin" ? " (أدمن)" : ""}</option>`)
+      .map((s) => `<option value="${s.id}">${esc(s.name)}${roleTag(s)}</option>`)
       .join("");
   return `<div class="assignbox"><label>المسؤولون عن المقابلة</label><div class="chips">${chips}</div>
 <div class="bar"><select data-asg-add><option value="">إضافة مسؤول...</option>${options}</select>
@@ -108,7 +108,7 @@ const assignBox = (r) => {
 };
 function bindAssign(r) {
   const box = $("#mbox .assignbox");
-  if (!box || me.role !== "admin") return;
+  if (!box || !isOwner()) return;
   const run = async (mode, ids) => {
     if ((await applyAssign([r.id], mode, ids)) === false) return;
     $("#mbox .assignbox").outerHTML = assignBox(r);

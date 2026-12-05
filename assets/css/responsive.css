@@ -239,4 +239,7 @@
   }
   #selfCfgModal{padding:0}
   #selfCfgModal .box{min-height:100%;padding:16px;border-radius:0}
+  .rkr{grid-template-columns:84px 1fr 46px 70px}
+  .fn{grid-template-columns:84px 1fr 34px}
+  .gbar{grid-template-columns:44px 1fr}
 }

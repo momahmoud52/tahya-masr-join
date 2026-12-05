@@ -1,23 +1,19 @@
-/* تصدير لوحة الإحصائيات إلى PDF بنفس الرسومات (html2canvas + jsPDF)
+/* تصدير أي لوحة إلى PDF بنفس الرسومات (html2canvas + jsPDF)
    مُحسَّن للهاتف: تحميل المكتبات عند الطلب، نسخ الجزء المطلوب فقط من الصفحة، ودقة أخف على الشاشات الصغيرة */
 const nextFrame = () => new Promise((r) => setTimeout(r, 30));
 
-async function exportStatsPdf() {
-  const src = $("#statsView"),
-    btn = $("#stPdf"),
-    mobile = matchMedia("(max-width: 760px)").matches;
+async function exportViewPdf({ src, btn, title, sub = "", file }) {
+  const mobile = matchMedia("(max-width: 760px)").matches;
   btn.disabled = true;
   loader(true, "جاري تحميل أدوات PDF...");
   const root = document.createElement("div");
   root.className = "pdf-root";
   try {
     await Promise.all([loadLib("html2canvas"), loadLib("jspdf")]);
-    root.innerHTML = `<div class="pdf-head"><h1>تقرير لوحة الإحصائيات</h1><p>اتحاد طلاب تحيا مصر${
-      stC ? " | " + esc(stC) : ""
+    root.innerHTML = `<div class="pdf-head"><h1>${esc(title)}</h1><p>اتحاد طلاب تحيا مصر${
+      sub ? " | " + esc(sub) : ""
     } | ${new Date().toLocaleDateString("ar-EG")}</p></div>`;
-    [...src.children]
-      .filter((el) => !el.classList.contains("bar"))
-      .forEach((el) => root.append(el.cloneNode(true)));
+    [...src.children].filter((el) => !el.classList.contains("bar")).forEach((el) => root.append(el.cloneNode(true)));
     document.body.append(root);
     await document.fonts?.ready;
 
@@ -48,7 +44,7 @@ async function exportStatsPdf() {
       y += h + 4;
       canvas.width = canvas.height = 0; // تحرير الذاكرة
     }
-    pdf.save(`tahya-masr-dashboard-${new Date().toISOString().slice(0, 10)}.pdf`);
+    pdf.save(`${file}-${new Date().toISOString().slice(0, 10)}.pdf`);
   } catch (e) {
     alert("تعذر إنشاء PDF: " + e.message);
   } finally {
@@ -56,4 +52,14 @@ async function exportStatsPdf() {
     btn.disabled = false;
     loader(false);
   }
+}
+
+function exportStatsPdf() {
+  return exportViewPdf({
+    src: $("#statsView"),
+    btn: $("#stPdf"),
+    title: "تقرير لوحة الإحصائيات",
+    sub: stC,
+    file: "tahya-masr-dashboard",
+  });
 }

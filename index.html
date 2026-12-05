@@ -222,6 +222,8 @@
             <button class="on" data-t="listView">الطلبات</button
             ><button data-t="statsView">لوحة الإحصائيات</button>
 <button data-t="selfView" id="selfTabBtn" hidden>سجل بنفسك</button>
+<button data-t="pendingView" id="pendingTabBtn" hidden>قيد المراجعة</button>
+<button data-t="analysisView" id="analysisTabBtn" hidden>تحليل المقابلات</button>
           </div>
           <div id="listView">
             <div class="filterbar">
@@ -279,6 +281,22 @@
             </div>
           </div>
           <div id="statsView" hidden></div>
+<div id="pendingView" hidden>
+<div class="card">
+<h2>المتقدمون قيد المراجعة <span class="badge" id="pdCount">0</span></h2>
+<p class="muted">كل من لم يُحسم قراره من كل المحافظات. المعروض بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) ويمكنك سحبها كملف.</p>
+<div class="bar">
+<input id="pdQ" type="search" placeholder="بحث بالاسم أو الهاتف أو البريد" aria-label="بحث" />
+<select id="pdGov" aria-label="محافظة الانضمام"></select>
+<button class="btn sm alt" id="pdXlsx" type="button">سحب Excel</button>
+<button class="btn-ghost sm" id="pdCopy" type="button">نسخ</button>
+<button class="btn-ghost sm" id="pdRefresh" type="button">تحديث</button>
+</div>
+<div class="gt-wrap"><div class="gt" id="pdList" style="--c: 1.5fr 1fr 1.6fr 1fr"></div></div>
+<p class="note" id="pdMore"></p>
+</div>
+</div>
+<div id="analysisView" hidden></div>
 <div id="selfView" hidden>
 <div class="fpanel selfbar">
 <h2 id="selfTitle">سجّل متقدماً بنفسك</h2>
@@ -378,6 +396,8 @@
     <script src="assets/js/invite.js"></script>
     <script src="assets/js/assign.js"></script>
 <script src="assets/js/selfreg.js"></script>
+<script src="assets/js/analysis.js"></script>
+<script src="assets/js/pending.js"></script>
     <script src="assets/js/realtime.js"></script>
   </body>
 </html>

@@ -155,7 +155,7 @@ $("#f").onsubmit = async (ev) => {
       // تسجيل يدوي من عضو الفريق: يُعيَّن مسؤولاً تلقائياً ويُسجَّل اسمه
       const by = $("#selfBy").value.trim();
       Object.assign(row, {
-        assignees: me.role === "admin" ? [] : [me.id],
+        assignees: isOwner() ? [] : [me.id],
         created_by: me.id,
         created_by_name: by && by !== me.name ? `${by} (${me.name})` : me.name,
       });
@@ -164,7 +164,7 @@ $("#f").onsubmit = async (ev) => {
       await syncIds([res.data.id]);
       const who = V("name_ar");
       resetSelfForm();
-      return toast(`تم تسجيل ${who} ${me.role === "admin" ? "" : "وأصبح ضمن قائمتك"}`.trim());
+      return toast(`تم تسجيل ${who} ${isOwner() ? "" : "وأصبح ضمن قائمتك"}`.trim());
     }
     const r = await sb.from("applications").insert(row);
     if (r.error) throw r.error;

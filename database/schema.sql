@@ -7,8 +7,12 @@
 create table if not exists staff (
   id   uuid primary key references auth.users on delete cascade,
   name text not null,
-  role text not null default 'hr' check (role in ('admin','hr'))
+  role text not null default 'hr' check (role in ('owner','admin','hr'))
 );
+
+-- الأدوار: owner = «المستر أدمن» (كل الصلاحيات)، admin = أدمن عادي (يرى كل البيانات دون توزيع ودون «سجل بنفسك»)، hr = عضو مقابلات
+alter table staff drop constraint if exists staff_role_check;
+alter table staff add constraint staff_role_check check (role in ('owner','admin','hr'));
 
 create table if not exists applications (
   id              uuid primary key default gen_random_uuid(),
@@ -69,7 +73,11 @@ create index if not exists applications_assignees_gin on applications using gin 
 -- 2) دالة التحقق من الأدمن
 create or replace function is_admin() returns boolean
 language sql security definer set search_path = public as
-$$ select exists(select 1 from staff where id = auth.uid() and role = 'admin') $$;
+$$ select exists(select 1 from staff where id = auth.uid() and role in ('admin','owner')) $$;
+
+create or replace function is_owner() returns boolean
+language sql security definer set search_path = public as
+$$ select exists(select 1 from staff where id = auth.uid() and role = 'owner') $$;
 
 -- 3) تفعيل الحماية على مستوى الصفوف
 alter table staff enable row level security;
@@ -85,7 +93,9 @@ insert into settings (key, value) values ('form_open', 'true') on conflict (key)
 alter table settings enable row level security;
 drop policy if exists "admin manage settings" on settings;
 create policy "admin manage settings" on settings
-  for all to authenticated using (is_admin()) with check (is_admin());
+  for all to authenticated
+  using (is_owner() or (is_admin() and key <> 'self_register'))
+  with check (is_owner() or (is_admin() and key <> 'self_register'));
 
 create or replace function form_is_open() returns boolean
 language sql stable security definer set search_path = public as
@@ -134,7 +144,7 @@ create policy "staff add applicants" on applications
   for insert to authenticated
   with check (exists (select 1 from staff where id = auth.uid())
               and decision is null and scores is null and created_by = auth.uid()
-              and (is_admin() or (assignees = array[auth.uid()] and self_register_allowed(target_gov))));
+              and (is_owner() or (not is_admin() and assignees = array[auth.uid()] and self_register_allowed(target_gov))));
 
 drop policy if exists "read own or admin" on applications;
 create policy "read own or admin" on applications
@@ -160,7 +170,7 @@ create policy "staff read" on staff
 drop policy if exists "admin manage staff" on staff;
 create policy "admin manage staff" on staff
   for all to authenticated
-  using (is_admin()) with check (is_admin());
+  using (is_owner()) with check (is_owner());
 
 -- 6) الاستعلام عن النتيجة بالرقم القومي (يرجع سجلاً واحداً فقط)
 create or replace function check_result(nid text)
@@ -185,7 +195,7 @@ drop policy if exists "staff upload photos" on storage.objects;
 create policy "staff upload photos" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'photos' and exists (select 1 from public.staff where id = auth.uid())
-              and (public.is_admin() or (public.self_register_state()->>'show')::boolean));
+              and (public.is_owner() or (not public.is_admin() and (public.self_register_state()->>'show')::boolean)));
 
 drop policy if exists "admin delete photos" on storage.objects;
 create policy "admin delete photos" on storage.objects
@@ -199,9 +209,14 @@ declare
   ev text[] := array['scores','hr_notes','decision','decision_reason','evaluated_by','evaluated_at',
                      'committee','target_gov','transfer_log','assignees','invited_at','invited_by'];
 begin
-  if auth.uid() is not null and not is_admin()
-     and (to_jsonb(new) - ev) is distinct from (to_jsonb(old) - ev) then
-    raise exception 'عضو HR يستطيع تعديل التقييم والقرار واللجنة والمحافظة والمسؤول والدعوة فقط';
+  if auth.uid() is not null then
+    if not is_admin() then
+      if (to_jsonb(new) - ev) is distinct from (to_jsonb(old) - ev) then
+        raise exception 'عضو HR يستطيع تعديل التقييم والقرار واللجنة والمحافظة والمسؤول والدعوة فقط';
+      end if;
+    elsif not is_owner() and new.assignees is distinct from old.assignees then
+      raise exception 'توزيع المتقدمين للمستر أدمن فقط';
+    end if;
   end if;
   return new;
 end $$;
@@ -273,6 +288,9 @@ create or replace function transfer_application(
 language plpgsql security definer set search_path = public as $$
 declare ok boolean;
 begin
+  if p_assignee is not null and is_admin() and not is_owner() then
+    raise exception 'تغيير المسؤول للمستر أدمن فقط';
+  end if;
   select (is_admin() or assignees @> array[auth.uid()]) into ok from applications where id = p_id;
   if not coalesce(ok, false) then return false; end if;
   update applications set
@@ -296,7 +314,7 @@ returns integer
 language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
-  if not is_admin() then raise exception 'التوزيع للأدمن فقط'; end if;
+  if not is_owner() then raise exception 'التوزيع للمستر أدمن فقط'; end if;
   if p_mode not in ('add', 'replace', 'remove', 'clear') then raise exception 'إجراء غير معروف'; end if;
   if exists (select 1 from unnest(p_staff) s where not exists (select 1 from staff where id = s)) then
     raise exception 'أحد الأعضاء غير موجود';
@@ -326,6 +344,24 @@ create trigger trg_clean_staff after delete on staff
   for each row execute function clean_staff_assignments();
 
 
+-- قيد المراجعة لكل أعضاء الفريق: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) لسحبها
+create or replace function pending_contacts(p_offset int default 0, p_limit int default 1000)
+returns table(name_ar text, phone text, email text, target_gov text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not exists (select 1 from staff where id = auth.uid()) then
+    raise exception 'للفريق فقط';
+  end if;
+  return query
+    select a.name_ar, a.phone, a.email, a.target_gov
+    from applications a
+    where a.decision is null
+    order by a.created_at desc, a.id
+    offset greatest(p_offset, 0) limit least(greatest(p_limit, 1), 1000);
+end $$;
+revoke all on function pending_contacts(int, int) from public, anon;
+grant execute on function pending_contacts(int, int) to authenticated;
+
 -- حذف العمود القديم بعد إعادة إنشاء كل السياسات والدوال التي كانت تعتمد عليه
 alter table applications drop column if exists assigned_to;
 
@@ -335,7 +371,7 @@ alter table applications drop column if exists assigned_to;
 insert into staff (id, name, role)
 select u.id, v.name, v.role
 from (values
-  ('m.o18122023@gmail.com', 'Mohamed', 'admin')
+  ('m.o18122023@gmail.com', 'Mohamed', 'owner')
   -- ,('hr1@gmail.com',     'اسم عضو HR', 'hr')
   -- ,('hr2@gmail.com',     'اسم عضو HR', 'hr')
   -- ,('admin2@gmail.com',  'أدمن آخر',   'admin')

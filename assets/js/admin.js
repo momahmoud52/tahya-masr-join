@@ -42,8 +42,11 @@ async function init() {
   }
   $("#login").hidden = true;
   $("#dash").hidden = false;
-  $("#who").textContent = `${me.name} (${me.role === "admin" ? "أدمن" : "HR"})`;
-  $("#adminBar").hidden = $("#formBar").hidden = me.role !== "admin";
+  $("#who").textContent = `${me.name} (${roleLabel(me.role)})`;
+  $("#adminBar").hidden = $("#formBar").hidden = !isAdminLevel();
+  $("#asgOpen").hidden = $("#selfCfgBtn").hidden = !isOwner(); // التوزيع و«سجل بنفسك» للمستر أدمن فقط
+  $("#analysisTabBtn").hidden = !isOwner(); // تحليل ما بعد المقابلات للمستر أدمن فقط
+  $("#pendingTabBtn").hidden = me.role !== "hr"; // سحب بيانات قيد المراجعة لأعضاء HR
   buildFilterPanel();
   await load();
   await loadFormStatus();
@@ -82,6 +85,7 @@ let lastN = 0;
 const setCount = () => ($("#cnt").textContent = `${lastN} طلب` + (sel.size ? ` | محدد ${sel.size}` : ""));
 function draw() {
   if (!$("#statsView").hidden) stats();
+  if (!$("#analysisView").hidden) renderAnalysis();
   const v = view();
   lastN = v.length;
   renderTable(v);

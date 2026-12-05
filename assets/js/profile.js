@@ -11,6 +11,12 @@ const TRANSFER_TYPES = {
   },
   target_gov: { label: "المحافظة", noun: "محافظة", list: () => GOVS, lock: () => false },
 };
+const handoffSelect = (field) =>
+  isOwner() || me.role === "hr"
+    ? `<select data-ta="${field}" title="المسؤول عن المقابلة بعد التحويل"><option value="">المسؤول: كما هو</option>${staff
+        .map((x) => `<option value="${x.id}">${esc(x.name)}${roleTag(x)}</option>`)
+        .join("")}</select>`
+    : "";
 const transferRow = (r, field, title, placeholder) => {
   const T = TRANSFER_TYPES[field],
     options = T.list()
@@ -22,9 +28,7 @@ const transferRow = (r, field, title, placeholder) => {
       .join("");
   return `<div class="trow"><label>${title}</label>
 <div class="bar"><select data-tf="${field}"><option value="">${placeholder}</option>${options}</select>
-<select data-ta="${field}" title="المسؤول عن المقابلة بعد التحويل"><option value="">المسؤول: كما هو</option>${staff
-    .map((x) => `<option value="${x.id}">${esc(x.name)}${x.role === "admin" ? " (أدمن)" : ""}</option>`)
-    .join("")}</select>
+${handoffSelect(field)}
 <button class="btn sm gld" data-tbtn="${field}" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4"/><path d="M17 17H4l4 4"/></svg>تحويل</button></div></div>`;
 };
 const transferBox = (r) => {
@@ -82,7 +86,7 @@ ${CRIT.map(
       r.decision
         ? '<button class="btn-ghost full" id="mundo" type="button">إلغاء القرار وإعادة الطلب قيد المراجعة</button>'
         : ""
-    }${me.role === "admin" ? '<button class="btn-ghost btn-danger full" id="mdel" type="button">حذف الطلب نهائياً</button>' : ""}`;
+    }${isAdminLevel() ? '<button class="btn-ghost btn-danger full" id="mdel" type="button">حذف الطلب نهائياً</button>' : ""}`;
   openLayer("profile");
   const tot = () =>
     ($("#tot").textContent = [...document.querySelectorAll(".sc")].reduce((a, s) => a + +s.value, 0));
@@ -98,7 +102,7 @@ ${CRIT.map(
         const field = btn.dataset.tbtn,
           T = TRANSFER_TYPES[field],
           to = $(`#mbox [data-tf="${field}"]`).value,
-          assignee = $(`#mbox [data-ta="${field}"]`).value || null,
+          assignee = $(`#mbox [data-ta="${field}"]`)?.value || null,
           hrName = staff.find((x) => x.id === assignee)?.name;
         if (!to) return alert(`اختر ${T.label} الجديدة أولاً`);
         if (
@@ -130,11 +134,11 @@ ${CRIT.map(
         if (!data) return alert("لا تملك صلاحية تحويل هذا الطلب");
         const nextAssignees = !assignee
           ? r.assignees || []
-          : me.role === "admin"
+          : isOwner()
             ? [assignee]
             : [...new Set([...(r.assignees || []).filter((x) => x !== me.id), assignee])];
         Object.assign(r, { [field]: to, transfer_log: log, assignees: nextAssignees });
-        if (me.role !== "admin" && assignee && assignee !== me.id) {
+        if (me.role === "hr" && assignee && assignee !== me.id) {
           // انتقل الطلب لمسؤول آخر ولم يعد ضمن قائمة هذا الحساب
           rows = rows.filter((x) => x.id !== id);
           sel.delete(id);
