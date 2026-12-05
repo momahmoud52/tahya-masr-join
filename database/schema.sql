@@ -344,18 +344,26 @@ create trigger trg_clean_staff after delete on staff
   for each row execute function clean_staff_assignments();
 
 
--- قيد المراجعة لكل أعضاء الفريق: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) لسحبها
-create or replace function pending_contacts(p_offset int default 0, p_limit int default 1000)
-returns table(name_ar text, phone text, email text, target_gov text)
+-- قيد المراجعة: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام واللجنة) لسحبها
+-- عضو HR: يرى فقط محافظاته، وهي المحافظات التي وُزّع عليه فيها متقدمون (assignees)
+-- أدمن / مستر أدمن: يرون كل المحافظات
+drop function if exists pending_contacts(int, int); -- تغيّر شكل المخرجات (أُضيفت اللجنة)
+create function pending_contacts(p_offset int default 0, p_limit int default 1000)
+returns table(name_ar text, phone text, email text, target_gov text, committee text)
 language plpgsql stable security definer set search_path = public as $$
+declare
+  v_role text;
 begin
-  if not exists (select 1 from staff where id = auth.uid()) then
+  select s.role into v_role from staff s where s.id = auth.uid();
+  if v_role is null then
     raise exception 'للفريق فقط';
   end if;
   return query
-    select a.name_ar, a.phone, a.email, a.target_gov
+    select a.name_ar, a.phone, a.email, a.target_gov, a.committee
     from applications a
     where a.decision is null
+      and (v_role in ('owner', 'admin')
+           or a.target_gov in (select m.target_gov from applications m where m.assignees @> array[auth.uid()]))
     order by a.created_at desc, a.id
     offset greatest(p_offset, 0) limit least(greatest(p_limit, 1), 1000);
 end $$;

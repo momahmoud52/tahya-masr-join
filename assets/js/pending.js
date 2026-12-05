@@ -1,5 +1,6 @@
-/* قيد المراجعة لكل أعضاء HR: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) للسحب كملف.
-   القراءة عبر دالة في قاعدة البيانات تعيد هذه الأعمدة الأربعة وحدها، فلا يرى العضو بقية بيانات غير طلباته. */
+/* قيد المراجعة لأعضاء HR: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام واللجنة) للسحب كملف.
+   القراءة عبر دالة في قاعدة البيانات تعيد هذه الأعمدة الخمسة وحدها، وتقصرها على محافظات العضو (التي وُزّع عليه فيها متقدمون).
+   التصفية تتم في قاعدة البيانات لا في الواجهة، فلا يمكن تجاوزها من المتصفح. */
 let pendingRows = [];
 const PD_CAP = 300;
 
@@ -35,14 +36,14 @@ function renderPending() {
   const v = pendingView();
   $("#pdCount").textContent = v.length;
   $("#pdList").innerHTML =
-    '<div class="gr h"><span>الاسم</span><span>الهاتف</span><span>البريد الإلكتروني</span><span>محافظة الانضمام</span></div>' +
+    '<div class="gr h"><span>الاسم</span><span>الهاتف</span><span>البريد الإلكتروني</span><span>محافظة الانضمام</span><span>اللجنة</span></div>' +
     (v
       .slice(0, PD_CAP)
-      .map((r) => `<div class="gr"><span>${esc(r.name_ar)}</span><span class="ltr">${esc(r.phone)}</span><span class="ltr">${esc(r.email)}</span><span>${esc(r.target_gov)}</span></div>`)
+      .map((r) => `<div class="gr"><span>${esc(r.name_ar)}</span><span class="ltr">${esc(r.phone)}</span><span class="ltr">${esc(r.email)}</span><span>${esc(r.target_gov)}</span><span>${esc(r.committee)}</span></div>`)
       .join("") || '<div class="gr"><span>لا توجد نتائج</span></div>');
   $("#pdMore").textContent = v.length > PD_CAP ? `يُعرض أول ${PD_CAP} من ${v.length}، والسحب يشمل كل النتائج المطابقة.` : "";
 }
-const pendingTable = () => pendingView().map((r) => ({ "الاسم": r.name_ar, "رقم الهاتف": r.phone || "", "البريد الإلكتروني": r.email || "", "محافظة الانضمام": r.target_gov || "" }));
+const pendingTable = () => pendingView().map((r) => ({ "الاسم": r.name_ar, "رقم الهاتف": r.phone || "", "البريد الإلكتروني": r.email || "", "محافظة الانضمام": r.target_gov || "", "اللجنة": r.committee || "" }));
 
 $("#pdXlsx").onclick = async () => {
   if (!pendingRows.length) return toast("لا توجد بيانات للسحب");
