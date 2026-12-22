@@ -29,6 +29,7 @@ async function applyAssign(ids, mode, staffIds) {
     if (set.has(r.id)) r.assignees = mergeAssignees(r.assignees || [], mode, staffIds);
   });
   draw();
+  track("assign", { details: { mode, count: ids.length, staff: staffIds.map(staffName) } });
   return total;
 }
 

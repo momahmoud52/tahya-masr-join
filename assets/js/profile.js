@@ -137,7 +137,12 @@ ${CRIT.map(
           : isOwner()
             ? [assignee]
             : [...new Set([...(r.assignees || []).filter((x) => x !== me.id), assignee])];
+        const prevVal = r[field];
         Object.assign(r, { [field]: to, transfer_log: log, assignees: nextAssignees });
+        track(field === "committee" ? "transfer_committee" : "transfer_gov", {
+          app: r,
+          details: { from: prevVal, to, hr: hrName || null },
+        });
         if (me.role === "hr" && assignee && assignee !== me.id) {
           // انتقل الطلب لمسؤول آخر ولم يعد ضمن قائمة هذا الحساب
           rows = rows.filter((x) => x.id !== id);
@@ -167,6 +172,7 @@ ${CRIT.map(
     if (error) return alert("تعذر إلغاء القرار: " + error.message);
     if (!data.length) return alert("لا تملك صلاحية تعديل هذا الطلب");
     Object.assign(r, undo);
+    track("decision_undo", { app: r, details: { was } });
     document.querySelectorAll("input[name=dc]").forEach((i) => (i.checked = false));
     $("#reason").value = "";
     $("#mundo").hidden = true;
@@ -199,6 +205,10 @@ ${CRIT.map(
     const { error } = await sb.from("applications").update(u).eq("id", id);
     if (error) return ($("#merr").textContent = error.message);
     Object.assign(r, u);
+    track(dc === "accepted" ? "decision_accepted" : "decision_rejected", {
+      app: r,
+      details: { reason: rs, score: scoreOf(r) },
+    });
     closeLayer("profile");
     draw();
   };

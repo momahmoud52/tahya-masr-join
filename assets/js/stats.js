@@ -115,4 +115,5 @@ async function exportStats() {
     "المحافظات",
   );
   XLSX.writeFile(wb, "tahya-masr-stats.xlsx");
+  track("export_stats");
 }

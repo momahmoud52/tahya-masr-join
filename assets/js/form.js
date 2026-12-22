@@ -162,6 +162,9 @@ $("#f").onsubmit = async (ev) => {
       const res = await sb.from("applications").insert(row).select("id").single();
       if (res.error) throw res.error;
       await syncIds([res.data.id]);
+      track("self_register", {
+        app: { id: res.data.id, name_ar: row.name_ar, committee: row.committee, target_gov: row.target_gov },
+      });
       const who = V("name_ar");
       resetSelfForm();
       return toast(`تم تسجيل ${who} ${isOwner() ? "" : "وأصبح ضمن قائمتك"}`.trim());

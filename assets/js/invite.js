@@ -93,6 +93,7 @@ function openInvite(id) {
   const r = rows.find((x) => x.id === id);
   if (!r) return;
   if (!r.email) return toast("لا يوجد بريد إلكتروني مسجل لهذا المتقدم");
+  track("invite_open", { app: r });
   inviteId = id;
   const s = loadInvite();
   $("#invDate").value = s.date || "";
@@ -122,6 +123,13 @@ async function markInvited(r) {
   draw();
   toast("سُجّل أنه تمت دعوة " + r.name_ar);
 }
+/* ما نسجّله مع كل استخدام لزر الدعوة: توقيع المرسل (يميّز الأشخاص على حساب مشترك) وموعد المقابلة */
+const inviteTrack = () => ({
+  sender: $("#invSender").value.trim(),
+  date: $("#invDate").value,
+  time: $("#invTime").value,
+  place: $("#invPlace").value.trim(),
+});
 const currentInvite = () => {
   const r = rows.find((x) => x.id === inviteId);
   return r && { r, m: buildInvite(r, inviteValues()) };
@@ -130,11 +138,13 @@ $("#invGmail").onclick = () => {
   const c = currentInvite();
   if (!c) return;
   window.open(gmailUrl(c.r.email, c.m), "_blank", "noopener"); // يجب أن يكون مباشرة داخل الضغطة حتى لا يُحجب
+  track("invite_gmail", { app: c.r, details: inviteTrack() });
   markInvited(c.r);
 };
 $("#invMailto").onclick = () => {
   const c = currentInvite();
   if (!c) return;
+  track("invite_mailto", { app: c.r, details: inviteTrack() });
   location.href = mailtoUrl(c.r.email, c.m);
   markInvited(c.r);
 };
@@ -144,6 +154,7 @@ $("#invCopy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(`${c.m.subject}\n\n${c.m.body}`);
     toast("تم نسخ الرسالة");
+    track("invite_copy", { app: c.r, details: inviteTrack() });
   } catch {
     toast("تعذر النسخ، حدّد النص من المعاينة وانسخه يدوياً");
   }

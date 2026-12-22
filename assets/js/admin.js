@@ -43,9 +43,13 @@ async function init() {
   $("#login").hidden = true;
   $("#dash").hidden = false;
   $("#who").textContent = `${me.name} (${roleLabel(me.role)})`;
+  if (!window.__loginTracked) {
+    window.__loginTracked = true;
+    track("login");
+  }
   $("#adminBar").hidden = $("#formBar").hidden = !isAdminLevel();
   $("#asgOpen").hidden = $("#selfCfgBtn").hidden = !isOwner(); // التوزيع و«سجل بنفسك» للمستر أدمن فقط
-  $("#analysisTabBtn").hidden = !isOwner(); // تحليل ما بعد المقابلات للمستر أدمن فقط
+  $("#analysisTabBtn").hidden = $("#activityTabBtn").hidden = !isOwner(); // تحليل ما بعد المقابلات للمستر أدمن فقط
   $("#pendingTabBtn").hidden = me.role !== "hr"; // سحب بيانات قيد المراجعة لأعضاء HR
   buildFilterPanel();
   await load();
@@ -119,6 +123,7 @@ $("#exp").onclick = async () => {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "الأعضاء");
   XLSX.writeFile(wb, "tahya-masr-members.xlsx");
+  track("export_excel", { details: { rows: data.length } });
 };
 $("#imp").onchange = async (e) => {
   const f = e.target.files[0];
@@ -158,6 +163,7 @@ $("#imp").onchange = async (e) => {
   }
   e.target.value = "";
   await load();
+  track("import_excel", { details: { rows: out.length } });
   alert(`تم استيراد ${out.length} صف (المكرر تم تجاهله)`);
 };
 
@@ -189,6 +195,7 @@ $("#formToggle").onclick = async () => {
   const { error } = await sb.from("settings").upsert({ key: "form_open", value: next });
   if (error) return alert("تعذر تغيير الحالة: " + error.message);
   await loadFormStatus();
+  track(next ? "form_open" : "form_close");
 };
 
 /* حذف الطلبات مع صورها */
@@ -225,6 +232,7 @@ async function deleteApplications(ids) {
   rows = rows.filter((r) => !gone.has(r.id));
   gone.forEach((id) => sel.delete(id));
   draw();
+  track("delete", { details: { count: gone.size } });
   return true;
 }
 $("#delBtn").onclick = () => deleteApplications([...sel]);

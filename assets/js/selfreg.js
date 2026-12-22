@@ -112,6 +112,7 @@ $("#scSave").onclick = async () => {
   if (error) return alert("تعذر الحفظ: " + error.message);
   await loadFormStatus();
   closeLayer("selfcfg");
+  track("self_cfg", { details: { mode: scMode(), govs } });
   toast("تم حفظ إعدادات «سجل بنفسك»");
 };
 document.addEventListener("keydown", (e) => e.key === "Escape" && $("#selfCfgModal").style.display === "flex" && closeLayer("selfcfg"));

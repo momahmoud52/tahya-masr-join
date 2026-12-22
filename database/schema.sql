@@ -344,31 +344,74 @@ create trigger trg_clean_staff after delete on staff
   for each row execute function clean_staff_assignments();
 
 
--- قيد المراجعة: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام واللجنة) لسحبها
--- عضو HR: يرى فقط محافظاته، وهي المحافظات التي وُزّع عليه فيها متقدمون (assignees)
--- أدمن / مستر أدمن: يرون كل المحافظات
-drop function if exists pending_contacts(int, int); -- تغيّر شكل المخرجات (أُضيفت اللجنة)
-create function pending_contacts(p_offset int default 0, p_limit int default 1000)
-returns table(name_ar text, phone text, email text, target_gov text, committee text)
+-- قيد المراجعة لكل أعضاء الفريق: بيانات التواصل فقط (الاسم والهاتف والبريد ومحافظة الانضمام) لسحبها
+create or replace function pending_contacts(p_offset int default 0, p_limit int default 1000)
+returns table(name_ar text, phone text, email text, target_gov text)
 language plpgsql stable security definer set search_path = public as $$
-declare
-  v_role text;
 begin
-  select s.role into v_role from staff s where s.id = auth.uid();
-  if v_role is null then
+  if not exists (select 1 from staff where id = auth.uid()) then
     raise exception 'للفريق فقط';
   end if;
   return query
-    select a.name_ar, a.phone, a.email, a.target_gov, a.committee
+    select a.name_ar, a.phone, a.email, a.target_gov
     from applications a
     where a.decision is null
-      and (v_role in ('owner', 'admin')
-           or a.target_gov in (select m.target_gov from applications m where m.assignees @> array[auth.uid()]))
     order by a.created_at desc, a.id
     offset greatest(p_offset, 0) limit least(greatest(p_limit, 1), 1000);
 end $$;
 revoke all on function pending_contacts(int, int) from public, anon;
 grant execute on function pending_contacts(int, int) to authenticated;
+
+-- تتبع النشاط: كل ضغطة مهمة (الدعوة، السحب، التصدير، التوزيع، القرارات...) تُسجَّل باسم العضو وتاريخها واللجنة.
+-- الإدراج لأي عضو في الفريق، والقراءة للمستر أدمن فقط، ولا أحد يعدّل السجل أو يحذفه من الموقع.
+create table if not exists activity_log (
+  id             bigint generated always as identity primary key,
+  at             timestamptz not null default now(),
+  staff_id       uuid,
+  staff_name     text,
+  staff_role     text,
+  action         text not null check (action ~ '^[a-z_]{2,40}$'),
+  application_id uuid,
+  applicant_name text,
+  committee      text,
+  target_gov     text,
+  details        jsonb not null default '{}'::jsonb
+);
+create index if not exists activity_log_at_idx on activity_log (at desc);
+create index if not exists activity_log_staff_action_idx on activity_log (staff_id, action);
+alter table activity_log enable row level security;
+
+drop policy if exists "owner reads activity" on activity_log;
+create policy "owner reads activity" on activity_log
+  for select to authenticated using (is_owner());
+
+drop policy if exists "staff log activity" on activity_log;
+create policy "staff log activity" on activity_log
+  for insert to authenticated
+  with check (exists (select 1 from staff where id = auth.uid()));
+
+-- يُختم السجل بهوية العضو ووقت الخادم، فلا يستطيع أحد انتحال اسم غيره أو تزوير الوقت
+create or replace function stamp_activity() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null then
+    select s.id, s.name, s.role into new.staff_id, new.staff_name, new.staff_role
+    from staff s where s.id = auth.uid();
+    new.at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_stamp_activity on activity_log;
+create trigger trg_stamp_activity before insert on activity_log
+  for each row execute function stamp_activity();
+
+-- استيراد الدعوات القديمة (قبل التتبع) من عمودي invited_at / invited_by حتى يبدأ السجل من أول دعوة. آمن للتكرار.
+insert into activity_log (at, staff_name, action, application_id, applicant_name, committee, target_gov, details)
+select ap.invited_at, ap.invited_by, 'invite_legacy', ap.id, ap.name_ar, ap.committee, ap.target_gov,
+       jsonb_build_object('legacy', true, 'sender', ap.invited_by)
+from applications ap
+where ap.invited_at is not null
+  and not exists (select 1 from activity_log a where a.application_id = ap.id and a.action = 'invite_legacy');
 
 -- حذف العمود القديم بعد إعادة إنشاء كل السياسات والدوال التي كانت تعتمد عليه
 alter table applications drop column if exists assigned_to;

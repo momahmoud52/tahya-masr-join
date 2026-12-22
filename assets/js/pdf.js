@@ -13,7 +13,7 @@ async function exportViewPdf({ src, btn, title, sub = "", file }) {
     root.innerHTML = `<div class="pdf-head"><h1>${esc(title)}</h1><p>اتحاد طلاب تحيا مصر${
       sub ? " | " + esc(sub) : ""
     } | ${new Date().toLocaleDateString("ar-EG")}</p></div>`;
-    [...src.children].filter((el) => !el.classList.contains("bar")).forEach((el) => root.append(el.cloneNode(true)));
+    [...src.children].filter((el) => !el.classList.contains("bar") && !el.classList.contains("no-pdf")).forEach((el) => root.append(el.cloneNode(true)));
     document.body.append(root);
     await document.fonts?.ready;
 
@@ -45,6 +45,7 @@ async function exportViewPdf({ src, btn, title, sub = "", file }) {
       canvas.width = canvas.height = 0; // تحرير الذاكرة
     }
     pdf.save(`${file}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    track("export_pdf", { details: { file } });
   } catch (e) {
     alert("تعذر إنشاء PDF: " + e.message);
   } finally {
